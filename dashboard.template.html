@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burger Boy Summer Predictor</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--muted:#8b949e;--green:#3fb950;--red:#f85149;--amber:#d29922;--blue:#58a6ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;margin:0 0 4px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 12px}
+  .sub{color:var(--muted);margin-bottom:22px}
+  .badge{display:inline-block;padding:5px 12px;border-radius:999px;font-weight:700;font-size:12px;letter-spacing:.06em}
+  .badge.wait{background:#3d2d00;color:#f0c674;border:1px solid #6b4f00}
+  .badge.now{background:#12351d;color:#7ee787;border:1px solid #238636}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0 24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card .label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .card .value{font-size:26px;font-weight:650;margin-top:4px}
+  .card .foot{color:var(--muted);font-size:11px;margin-top:2px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:800px){.grid2{grid-template-columns:1fr}}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  .axis{fill:var(--muted);font-size:11px}
+  .gridline{stroke:#21262d;stroke-width:1}
+  .controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-bottom:6px}
+  .controls label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  select,input,button{background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font:inherit}
+  button{cursor:pointer;border-color:#3d444d}
+  button:hover{border-color:var(--blue)}
+  .bar{height:8px;border-radius:4px;background:#21262d;overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--green)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #21262d;font-size:13px}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .prob{font-variant-numeric:tabular-nums}
+  .sig{color:var(--green)} .neg{color:var(--red)}
+  .note{color:var(--muted);font-size:12px;margin-top:10px}
+  code{color:var(--blue);font-size:12px}
+  a{color:var(--blue)}
+  ul.sources{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍔 Burger Boy Summer Predictor</h1>
+  <div class="sub">Live ground-beef prices vs. history, with a cattle-supply leading-indicator score. <span id="gen"></span></div>
+
+  <div><span id="badge" class="badge wait">LOADING</span></div>
+
+  <div class="kpis">
+    <div class="card"><div class="label">Ground beef now</div><div class="value" id="kPrice">—</div><div class="foot" id="kMonth"></div></div>
+    <div class="card"><div class="label">Trailing average</div><div class="value" id="kBase">—</div><div class="foot" id="kBaseFoot"></div></div>
+    <div class="card"><div class="label">Gap to average</div><div class="value" id="kGap">—</div><div class="foot">negative = BBS territory</div></div>
+    <div class="card"><div class="label">Top chance next 12m</div><div class="value" id="kProb">—</div><div class="foot" id="kWindow"></div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Price history &amp; Burger Boy Summers</h2>
+    <div class="controls">
+      <label>Baseline <select id="years"><option value="5">5 years</option><option value="10" selected>10 years</option><option value="15">15 years</option></select></label>
+      <label>Threshold % <input id="threshold" type="number" value="0" step="0.5" min="-10" max="10" style="width:82px"></label>
+      <button id="apply">Recalculate</button>
+    </div>
+    <div id="chart"></div>
+    <div class="note">Green bands = months where the price was below the trailing baseline (a Burger Boy Summer). The pale line is the trailing baseline; the bright line is the actual U.S. average price for 100% ground beef.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>Next 12 months — probability</h2>
+      <table><thead><tr><th>Month</th><th>Chance</th><th style="width:38%"></th></tr></thead><tbody id="forecast"></tbody></table>
+      <div class="note" id="scoreNote"></div>
+    </div>
+    <div class="panel">
+      <h2>Supply-pressure inputs</h2>
+      <div id="indicators"></div>
+      <div class="note">Positive contribution pushes prices down (more beef coming); negative pushes prices up. Weights are in <code>config.json</code>.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Method &amp; sources</h2>
+    <div class="note">BBS = U.S. average price of 100% ground beef below a trailing multi-year average. Leading indicators: commercial cow disappearance (cull proxy), heifers retained for replacement, calf crop, and the Choice boxed-beef cutout — all lagged into a heuristic pressure score. This is a transparent heuristic, <em>not</em> a validated econometric forecast.</div>
+    <ul class="sources" id="sources"></ul>
+  </div>
+</div>
+
+<script>
+// All data injected below is generated locally by model.py from USDA/FRED CSVs.
+// No user-supplied HTML is ever interpolated into these templates.
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+function compute(years, thresholdPct){
+  const n = years*12, raw = D.prices.map(r=>({d:r.d,p:r.p}));
+  const out=[];
+  for(let i=0;i<raw.length;i++){
+    const prev=raw.slice(Math.max(0,i-n),i).map(x=>x.p);
+    const base=prev.length>=n*0.8 ? prev.reduce((a,b)=>a+b,0)/prev.length : null;
+    out.push({d:raw[i].d,p:raw[i].p,base,bbs:base!==null && raw[i].p < base*(1+thresholdPct/100)});
+  }
+  return out;
+}
+
+function drawChart(series){
+  const W=1000,H=340,L=54,R=14,T=18,B=34;
+  const vals=series.flatMap(r=>[r.p,r.base]).filter(v=>v!=null);
+  const lo=Math.min(...vals)*0.97, hi=Math.max(...vals)*1.03;
+  const X=i=>L+(i/(series.length-1))*(W-L-R);
+  const Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ground beef price history">`;
+  for(let k=0;k<=4;k++){
+    const v=lo+(hi-lo)*k/4, y=Y(v);
+    s+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+    s+=`<text class="axis" x="${L-7}" y="${(y+4).toFixed(1)}" text-anchor="end">$${v.toFixed(1)}</text>`;
+  }
+  let start=null;
+  series.forEach((r,i)=>{
+    if(r.bbs && start===null) start=i;
+    if((!r.bbs||i===series.length-1) && start!==null){
+      const end=r.bbs?i:i-1;
+      s+=`<rect x="${X(start).toFixed(1)}" y="${T}" width="${Math.max(1,X(end)-X(start)).toFixed(1)}" height="${H-T-B}" fill="#3fb950" opacity="0.12"/>`;
+      start=null;
+    }
+  });
+  const path=key=>{
+    let d='', segmentStarted=false;
+    series.forEach((r,i)=>{
+      if(r[key]==null){ segmentStarted=false; return; }
+      d+=`${segmentStarted?'L':'M'}${X(i).toFixed(1)},${Y(r[key]).toFixed(1)} `;
+      segmentStarted=true;
+    });
+    return d.trim();
+  };
+  s+=`<path d="${path('base')}" fill="none" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s+=`<path d="${path('p')}" fill="none" stroke="#58a6ff" stroke-width="2"/>`;
+  for(let yr=Math.ceil(+series[0].d.slice(0,4)/5)*5; yr<=+series[series.length-1].d.slice(0,4); yr+=5){
+    const i=series.findIndex(r=>r.d.slice(0,4)==yr);
+    if(i>=0) s+=`<text class="axis" x="${X(i).toFixed(1)}" y="${H-12}" text-anchor="middle">${yr}</text>`;
+  }
+  s+='</svg>';
+  $('chart').innerHTML=s;
+}
+
+function render(series, thresholdDelta){
+  const last=series[series.length-1];
+  const bbs=last.bbs;
+  const badge=$('badge');
+  badge.textContent=bbs?'BBS NOW — prices below baseline':'WAITING — prices above baseline';
+  badge.className='badge '+(bbs?'now':'wait');
+  $('kPrice').textContent='$'+last.p.toFixed(2);
+  $('kMonth').textContent='observation: '+last.d;
+  $('kBase').textContent=last.base?'$'+last.base.toFixed(2):'—';
+  $('kBaseFoot').textContent=$('years').value+'-year trailing average';
+  const gap=last.base?(last.p/last.base-1)*100:0;
+  $('kGap').textContent=(gap>=0?'+':'')+gap.toFixed(1)+'%';
+  $('kGap').className='value '+(gap<0?'sig':'neg');
+  const top=Math.max(...D.forecast.map(f=>clamp(f.prob-thresholdDelta,0.02,0.95)));
+  $('kProb').textContent=(top*100).toFixed(0)+'%';
+  $('kWindow').textContent='peak: '+D.summary.window[0];
+  drawChart(series);
+
+  $('forecast').innerHTML=D.forecast.map(f=>{
+    const p=clamp(f.prob-thresholdDelta,0.02,0.95);
+    return `<tr><td>${f.month}</td><td class="prob">${(p*100).toFixed(0)}%</td><td><div class="bar"><i style="width:${(p*100).toFixed(0)}%"></i></div></td></tr>`;
+  }).join('');
+
+  $('indicators').innerHTML=D.indicators.map(d=>{
+    const cls=d.contribution>=0?'sig':'neg';
+    return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span>${d.name.replace(/_/g,' ')}</span><span class="${cls}">${d.yoy_pct>=0?'+':''}${d.yoy_pct.toFixed(1)}% YoY</span></div><div class="bar" style="margin-top:5px"><i class="${cls}" style="width:${Math.min(100,Math.abs(d.z)*33).toFixed(0)}%;background:${d.contribution>=0?'var(--green)':'var(--red)'}"></i></div><div class="note">z=${d.z.toFixed(2)} · contribution ${d.contribution>=0?'+':''}${d.contribution.toFixed(3)}</div></div>`;
+  }).join('');
+
+  $('scoreNote').textContent=`Supply-pressure score ${D.summary.score>=0?'+':''}${D.summary.score.toFixed(2)} · historical base rate ${(D.meta.base_rate*100).toFixed(0)}% · cull rate ${D.meta.cull_rate_latest}%${D.meta.cull_partial?' (H1 annualized)':''}`;
+}
+
+$('gen').textContent='Model run '+D.meta.generated_at.slice(0,16).replace('T',' ')+' UTC.';
+$('sources').innerHTML=Object.entries(D.meta.sources).map(([k,v])=>`<li><a href="${v}" target="_blank" rel="noopener">${k}</a></li>`).join('');
+$('apply').onclick=()=>{
+  const years=+$('years').value, thr=+$('threshold').value;
+  render(compute(years,thr),(thr-D.meta.threshold_pct)/100/2);
+};
+render(compute(+$('years').value,+$('threshold').value),0);
+</script>
+</body>
+</html>

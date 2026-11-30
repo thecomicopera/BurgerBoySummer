@@ -1,0 +1,23 @@
+{
+  "price_series": "APU0000703112",
+  "price_series_label": "Ground Beef, 100% Beef — U.S. city average ($/lb)",
+  "baseline_years": 10,
+  "threshold_pct": 0.0,
+  "lookahead_months": 12,
+  "cull_rate_high_pct": 9.0,
+  "weights": {
+    "cull_rate_yoy": 0.35,
+    "heifer_retention_yoy": -0.30,
+    "calf_crop_yoy": 0.20,
+    "choice_cutout_yoy": -0.15
+  },
+  "sources": {
+    "fred_ground_beef": "https://fred.stlouisfed.org/series/APU0000703112",
+    "fred_csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=APU0000703112",
+    "ers_livestock_page": "https://www.ers.usda.gov/data-products/livestock-and-meat-domestic-data",
+    "ers_documentation": "https://www.ers.usda.gov/data-products/livestock-and-meat-domestic-data/documentation",
+    "ers_machine_readable_zip": "https://www.ers.usda.gov/media/5539/livestock-domestic-data-machine-readable-files.zip?v=96511",
+    "nass_cattle_report": "https://www.nass.usda.gov/Publications/Todays_Reports/reports/catl0126.pdf",
+    "ers_outlook_feb_2026": "https://www.ers.usda.gov/media/20857/ldp-m-380.pdf"
+  }
+}
