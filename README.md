@@ -28,6 +28,8 @@ and the threshold percentage, then click **Recalculate**.
 Flags: `python fetch_data.py --refresh` forces a re-download; `--offline` uses cached files only.
 Edit `config.json` to change the series, baseline, threshold, horizon, or indicator weights.
 
+![Burger Boy Summer Predictor dashboard](image.png)
+
 ## Method
 
 1. **BBS definition.** Price below the trailing N-year average (excluding the current month, so
